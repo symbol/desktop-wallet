@@ -18,7 +18,8 @@ import * as BIPPath from 'bip32-path';
 // configuration
 import { Transaction, SignedTransaction, Convert, CosignatureSignedTransaction, AggregateTransaction } from 'symbol-sdk';
 
-const SUPPORT_VERSION = { LEDGER_MAJOR_VERSION: '1', LEDGER_MINOR_VERSION: '0', LEDGER_PATCH_VERSION: '0' };
+// 1.2.0 is the first Symbol app version with the cosignature request (P1 bit 0x02)
+const SUPPORT_VERSION = { LEDGER_MAJOR_VERSION: 1, LEDGER_MINOR_VERSION: 2, LEDGER_PATCH_VERSION: 0 };
 const CLA_FIELD = 0xe0;
 
 /**
@@ -42,28 +43,17 @@ export class SymbolLedger {
         );
     }
     /**
-     * Return true if app version is above the supported Symbol app version
+     * Return true if the Symbol app version is at least the supported version
      * @return {boolean}
      */
     public async isAppSupported() {
         const appVersion = await this.getAppVersion();
-        if (appVersion.majorVersion > SUPPORT_VERSION.LEDGER_MAJOR_VERSION) {
-            return true;
-        } else if (appVersion.majorVersion == SUPPORT_VERSION.LEDGER_MAJOR_VERSION) {
-            if (appVersion.minorVersion > SUPPORT_VERSION.LEDGER_MINOR_VERSION) {
-                return true;
-            } else if (appVersion.minorVersion == SUPPORT_VERSION.LEDGER_MINOR_VERSION) {
-                if (appVersion.patchVersion < SUPPORT_VERSION.LEDGER_PATCH_VERSION) {
-                    return false;
-                } else {
-                    return true;
-                }
-            } else {
-                return false;
-            }
-        } else {
-            return false;
-        }
+        // The first part that differs decides: major, then minor, then patch
+        const versionDiff =
+            appVersion.majorVersion - SUPPORT_VERSION.LEDGER_MAJOR_VERSION ||
+            appVersion.minorVersion - SUPPORT_VERSION.LEDGER_MINOR_VERSION ||
+            appVersion.patchVersion - SUPPORT_VERSION.LEDGER_PATCH_VERSION;
+        return versionDiff >= 0;
     }
 
     /**
@@ -82,10 +72,11 @@ export class SymbolLedger {
         };
         // Response from Ledger
         const response = await this.transport.send(apdu.cla, apdu.ins, apdu.p1, apdu.p2, apdu.data);
+        // The version parts are bytes of the response, so numbers
         const result = {
-            majorVersion: '',
-            minorVersion: '',
-            patchVersion: '',
+            majorVersion: 0,
+            minorVersion: 0,
+            patchVersion: 0,
         };
         result.majorVersion = response[1];
         result.minorVersion = response[2];
