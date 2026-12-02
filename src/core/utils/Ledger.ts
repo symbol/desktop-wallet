@@ -179,6 +179,7 @@ export class SymbolLedger {
      *
      * @param path a path in BIP 44 format
      * @param cosignatureTransaction a cosinature transaction needs to be signed
+     * @param networkGenerationHash the network generation hash of block 1
      * @param signerPublicKey the public key of signer
      * @param isOptinSymbolWallet if Opt-in Symbol wallet uses curve Secp256K1 else uses curve Ed25519
      * @return a Signed Cosignature Transaction which is signed by account at path on Ledger
@@ -186,13 +187,19 @@ export class SymbolLedger {
     public async signCosignatureTransaction(
         path: string,
         cosignatureTransaction: AggregateTransaction,
+        networkGenerationHash: string,
         signerPublicKey: string,
         isOptinSymbolWallet: boolean,
     ) {
+        // Cosignature request (P1 bit 0x02 on the first SIGN packet): the initiator signature (64 bytes),
+        // the initiator public key (32 bytes), then the aggregate signing data, which starts with the network
+        // generation hash. The device checks the aggregate, computes its hash and signs that hash.
         const rawPayload = cosignatureTransaction.serialize();
-        const signingBytes = cosignatureTransaction.transactionInfo.hash + rawPayload.slice(216);
+        const initiatorSignature = rawPayload.slice(16, 144);
+        const initiatorPublicKey = rawPayload.slice(144, 208);
+        const signingBytes = initiatorSignature + initiatorPublicKey + networkGenerationHash + rawPayload.slice(216);
         const rawTx = Buffer.from(signingBytes, 'hex');
-        const response = await this.ledgerMessageHandler(path, rawTx, false, isOptinSymbolWallet);
+        const response = await this.ledgerMessageHandler(path, rawTx, false, isOptinSymbolWallet, true);
         // Response from Ledger
         const h = response.toString('hex');
         const signature = h.slice(0, 128);
@@ -210,11 +217,19 @@ export class SymbolLedger {
      * @param rawTx a raw payload transaction hex string
      * @param chainCode optionally enable or not the chainCode request
      * @param isOptinSymbolWallet if Opt-in Symbol wallet uses curve Secp256K1 else uses curve Ed25519
+     * @param cosign true for a cosignature request (sets P1 bit 0x02 on the first packet)
      * @returns respond package from Ledger
      */
-    private async ledgerMessageHandler(path: string, rawTx: Buffer, chainCode: boolean, isOptinSymbolWallet: boolean) {
+    private async ledgerMessageHandler(
+        path: string,
+        rawTx: Buffer,
+        chainCode: boolean,
+        isOptinSymbolWallet: boolean,
+        cosign: boolean = false,
+    ) {
         const TX_INS_FIELD = 0x04;
         const P1_MASK_ORDER = 0x01; // set on every packet but the first
+        const P1_MASK_COSIGN = 0x02; // set on the first packet of a cosignature request
         const P1_MASK_MORE = 0x80; // set when more packets follow
         const MAX_CHUNK_SIZE = 255;
         const CONTINUE_SENDING = '0x9000';
@@ -233,7 +248,7 @@ export class SymbolLedger {
             const apdu = {
                 cla: CLA_FIELD,
                 ins: TX_INS_FIELD,
-                p1: (offset === 0 ? 0x00 : P1_MASK_ORDER) | (isLastPacket ? 0x00 : P1_MASK_MORE),
+                p1: (offset === 0 ? (cosign ? P1_MASK_COSIGN : 0x00) : P1_MASK_ORDER) | (isLastPacket ? 0x00 : P1_MASK_MORE),
                 p2: curveMask | (chainCode ? 0x01 : 0x00),
                 data: offset === 0 ? Buffer.alloc(1 + bipPath.length * 4 + chunkSize) : Buffer.alloc(chunkSize),
             };

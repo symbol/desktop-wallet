@@ -87,6 +87,7 @@ export class LedgerService {
     public async signCosignatureTransaction(
         path: string,
         cosignatureTransaction: any,
+        networkGenerationHash: string,
         signerPublicKey: string,
         isOptinLedgerWallet: boolean,
     ) {
@@ -100,6 +101,7 @@ export class LedgerService {
             const result = await symbolLedger.signCosignatureTransaction(
                 path,
                 cosignatureTransaction,
+                networkGenerationHash,
                 signerPublicKey,
                 isOptinLedgerWallet,
             );
