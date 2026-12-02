@@ -39,7 +39,7 @@ export class ViewHashLockTransaction extends TransactionView<HashLockTransaction
             },
             { key: 'duration', value: this.transaction.duration.compact() },
             {
-                key: 'inner_transaction_hash',
+                key: 'aggregate_transaction_hash',
                 value: this.transaction.hash,
             },
         ];
