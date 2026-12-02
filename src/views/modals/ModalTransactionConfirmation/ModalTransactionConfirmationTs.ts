@@ -293,20 +293,26 @@ export class ModalTransactionConfirmationTs extends Vue {
                 case 'ledger_not_correct_account':
                     this.$store.dispatch('notification/ADD_ERROR', 'ledger_not_correct_account');
                     return;
-                case 26628:
+                case 26628: // 0x6804: device locked (older firmware)
+                case 21781: // 0x5515: device locked (newer firmware)
                     this.$store.dispatch('notification/ADD_ERROR', 'ledger_device_locked');
                     return;
-                case 27904:
+                case 27904: // 0x6d00: Symbol app not open (older firmware)
+                case 27906: // 0x6d02: Symbol app not open (dashboard, newer firmware)
                     this.$store.dispatch('notification/ADD_ERROR', 'ledger_not_opened_app');
                     return;
                 case 27264:
                     this.$store.dispatch('notification/ADD_ERROR', 'ledger_not_using_xym_app');
                     return;
-                case 27013:
+                case 27013: // 0x6985: request refused on the device
+                case 27014: // 0x6986: transaction refused on the device
                     this.$store.dispatch('notification/ADD_ERROR', 'ledger_user_reject_request');
                     return;
                 case 26368:
                     this.$store.dispatch('notification/ADD_ERROR', 'transaction_too_long');
+                    return;
+                case 27266: // 0x6a82: transaction refused by the Symbol app
+                    this.$store.dispatch('notification/ADD_ERROR', 'ledger_transaction_refused');
                     return;
             }
         } else if (error.name) {
@@ -316,7 +322,10 @@ export class ModalTransactionConfirmationTs extends Vue {
                     return;
             }
         }
-        this.$store.dispatch('notification/ADD_ERROR', this.$t('sign_transaction_failed', { reason: error.message || error }));
+        this.$store.dispatch(
+            'notification/ADD_ERROR',
+            this.$t('sign_transaction_failed', { reason: error.message || error.errorCode || error }),
+        );
     }
 
     /**

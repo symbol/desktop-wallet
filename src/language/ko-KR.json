@@ -632,6 +632,7 @@
     "ledger_not_using_xym_app": "렛저 기기에서 Symbol 앱을 사용하지 않고 있습니다.",
     "ledger_profile_import": "렛저 프로필 등록",
     "ledger_user_reject_request": "사용자에 의해 취소 되었습니다.",
+    "ledger_transaction_refused": "렛저 기기의 Symbol 앱이 이 트랜잭션을 거부했습니다. 기기의 Symbol 앱이 최신 버전인지 확인해주세요.",
     "link": "연결",
     "link_action": "링크 액션 종류",
     "link_keys": "키 모두 연결하기",

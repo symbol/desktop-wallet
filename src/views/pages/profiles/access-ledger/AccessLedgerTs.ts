@@ -148,11 +148,13 @@ export default class AccessLedgerTs extends Vue {
                 case 'ledger_connected_other_app':
                     this.$store.dispatch('notification/ADD_ERROR', 'ledger_connected_other_app');
                     return;
-                case 26628:
+                case 26628: // 0x6804: device locked (older firmware)
+                case 21781: // 0x5515: device locked (newer firmware)
                     this.$store.dispatch('notification/ADD_ERROR', 'ledger_device_locked');
                     return;
                 case 26368:
-                case 27904:
+                case 27904: // 0x6d00: Symbol app not open (older firmware)
+                case 27906: // 0x6d02: Symbol app not open (dashboard, newer firmware)
                     this.$store.dispatch('notification/ADD_ERROR', 'ledger_not_opened_app');
                     return;
                 case 27264:
@@ -169,7 +171,10 @@ export default class AccessLedgerTs extends Vue {
                     return;
             }
         }
-        this.$store.dispatch('notification/ADD_ERROR', this.$t('create_profile_failed', { reason: error.message || error }));
+        this.$store.dispatch(
+            'notification/ADD_ERROR',
+            this.$t('create_profile_failed', { reason: error.message || error.errorCode || error }),
+        );
     }
 
     @Watch('selectedAccounts')

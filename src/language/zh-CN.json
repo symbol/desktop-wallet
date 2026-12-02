@@ -632,6 +632,7 @@
     "ledger_not_using_xym_app": "You are not using Symbol app on your Ledger device",
     "ledger_profile_import": "导入个人资料",
     "ledger_user_reject_request": "用户取消请求",
+    "ledger_transaction_refused": "您Ledger上的Symbol程序拒绝了此交易。请确认设备上的Symbol程序为最新版本",
     "link": "绑定",
     "link_action": "链接动作",
     "link_keys": "链接所有密钥",
