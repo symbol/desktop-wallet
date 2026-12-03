@@ -172,12 +172,12 @@ describe('components/TransactionDetailRow', () => {
             });
         };
 
-        const items = ['hash', 'inner_transaction_hash'];
+        const items = ['hash', 'aggregate_transaction_hash'];
 
         // Act + Assert:
         items.forEach((item) => runBasicExplorerUrlTests(item));
 
-        test('hide explorer URL when label key is other than hash or inner transaction hash', () => {
+        test('hide explorer URL when label key is other than hash or aggregate transaction hash', () => {
             // Arrange:
             const wrapper = getTransactionDetailRowWrapper(
                 { networkType: NetworkType.TEST_NET },
