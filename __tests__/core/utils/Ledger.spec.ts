@@ -13,6 +13,29 @@ import { account1, account2 } from '@MOCKS/Accounts';
 import { SymbolLedger } from '@/core/utils/Ledger';
 
 describe('core/utils/Ledger', () => {
+    const createAggregate = (cosignatureCount: number): AggregateTransaction => {
+        const innerTransactions = [1, 2].map((amount) =>
+            TransferTransaction.create(
+                Deadline.createFromDTO('1'),
+                account2.address,
+                [new Mosaic(new MosaicId('6BED913FA20223F8'), UInt64.fromUint(amount))],
+                PlainMessage.create('hello'),
+                NetworkType.TEST_NET,
+            ).toAggregate(account1.publicAccount),
+        );
+        const cosignatures = Array.from(
+            { length: cosignatureCount },
+            () => new AggregateTransactionCosignature('C'.repeat(128), account2.publicAccount),
+        );
+        return AggregateTransaction.createBonded(
+            Deadline.createFromDTO('1'),
+            innerTransactions,
+            NetworkType.TEST_NET,
+            cosignatures,
+            UInt64.fromUint(100),
+        );
+    };
+
     describe('ledgerMessageHandler()', () => {
         // 5 levels: the first packet holds 1 + 5 * 4 bytes of path and up to 234 bytes of data
         const path = "m/44'/4343'/0'/0'/0'";
@@ -66,29 +89,6 @@ describe('core/utils/Ledger', () => {
     });
 
     describe('getAggregateData()', () => {
-        const createAggregate = (cosignatureCount: number): AggregateTransaction => {
-            const innerTransactions = [1, 2].map((amount) =>
-                TransferTransaction.create(
-                    Deadline.createFromDTO('1'),
-                    account2.address,
-                    [new Mosaic(new MosaicId('6BED913FA20223F8'), UInt64.fromUint(amount))],
-                    PlainMessage.create('hello'),
-                    NetworkType.TEST_NET,
-                ).toAggregate(account1.publicAccount),
-            );
-            const cosignatures = Array.from(
-                { length: cosignatureCount },
-                () => new AggregateTransactionCosignature('C'.repeat(128), account2.publicAccount),
-            );
-            return AggregateTransaction.createBonded(
-                Deadline.createFromDTO('1'),
-                innerTransactions,
-                NetworkType.TEST_NET,
-                cosignatures,
-                UInt64.fromUint(100),
-            );
-        };
-
         test('returns the data from the version byte to the end of the embedded transactions', () => {
             // Arrange:
             const rawPayload = createAggregate(0).serialize();
@@ -119,6 +119,35 @@ describe('core/utils/Ledger', () => {
 
             // Act + Assert:
             expect(() => SymbolLedger.getAggregateData(rawPayload)).toThrow();
+        });
+    });
+
+    describe('signCosignatureTransaction()', () => {
+        const GET_VERSION_INSTRUCTION = 0x06;
+
+        // Ledger transport mock which answers every request with the given app version
+        const createLedgerWithAppVersion = (major: number, minor: number, patch: number) => {
+            const versionResponse = Buffer.from([0x00, major, minor, patch, 0x90, 0x00]);
+            const transport = {
+                decorateAppAPIMethods: jest.fn(),
+                send: jest.fn().mockResolvedValue(versionResponse),
+            };
+            return { ledger: new SymbolLedger(transport, 'XYM'), transport };
+        };
+
+        test('throws ledger_cosignature_not_supported_app and sends no transaction data when the app is older than 1.2.0', async () => {
+            // Arrange:
+            const { ledger, transport } = createLedgerWithAppVersion(1, 0, 9);
+            const path = "m/44'/4343'/0'/0'/0'";
+            const generationHash = 'A'.repeat(64);
+
+            // Act:
+            const cosignPromise = ledger.signCosignatureTransaction(path, createAggregate(1), generationHash, account2.publicKey, false);
+
+            // Assert:
+            await expect(cosignPromise).rejects.toEqual({ errorCode: 'ledger_cosignature_not_supported_app' });
+            const sentInstructions = transport.send.mock.calls.map(([, instruction]) => instruction);
+            expect(sentInstructions).toEqual([GET_VERSION_INSTRUCTION]);
         });
     });
 });

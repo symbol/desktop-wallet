@@ -18,9 +18,16 @@ import * as BIPPath from 'bip32-path';
 // configuration
 import { Transaction, SignedTransaction, Convert, CosignatureSignedTransaction, AggregateTransaction } from 'symbol-sdk';
 
-// 1.2.0 is the first Symbol app version with the cosignature request (P1 bit 0x02)
-const SUPPORT_VERSION = { LEDGER_MAJOR_VERSION: 1, LEDGER_MINOR_VERSION: 2, LEDGER_PATCH_VERSION: 0 };
+export type AppVersion = { majorVersion: number; minorVersion: number; patchVersion: number };
+
 const CLA_FIELD = 0xe0;
+
+/**
+ * Compares two app versions: the first part that differs decides, major, then minor, then patch
+ * @return a negative number if a is older than b, 0 if they are equal, a positive number if a is newer
+ */
+const compareVersions = (a: AppVersion, b: AppVersion): number =>
+    a.majorVersion - b.majorVersion || a.minorVersion - b.minorVersion || a.patchVersion - b.patchVersion;
 
 /**
  * Symbol's API
@@ -32,6 +39,18 @@ const CLA_FIELD = 0xe0;
  */
 
 export class SymbolLedger {
+    /** Minimum supported Symbol app version: 1.0.9, the last version for Nano S */
+    public static readonly MIN_VERSION: AppVersion = { majorVersion: 1, minorVersion: 0, patchVersion: 9 };
+    /**
+     * First Symbol app version with the cosignature request (P1 bit 0x02). Older versions sign a cosignature
+     * hash given by the wallet without checking it, so cosignatures require this version.
+     */
+    public static readonly COSIGNATURE_REQUEST_VERSION: AppVersion = { majorVersion: 1, minorVersion: 2, patchVersion: 0 };
+
+    private static isCosignatureRequestSupported(appVersion: AppVersion): boolean {
+        return compareVersions(appVersion, SymbolLedger.COSIGNATURE_REQUEST_VERSION) >= 0;
+    }
+
     transport: any;
 
     constructor(transport: any, scrambleKey: string) {
@@ -43,17 +62,16 @@ export class SymbolLedger {
         );
     }
     /**
-     * Return true if the Symbol app version is at least the supported version
+     * Return true if the Symbol app version is at least {@link SymbolLedger.MIN_VERSION}; for a cosignature,
+     * at least {@link SymbolLedger.COSIGNATURE_REQUEST_VERSION}
+     * @param cosignature true to check the version for a cosignature
      * @return {boolean}
      */
-    public async isAppSupported() {
+    public async isAppSupported(cosignature: boolean = false) {
         const appVersion = await this.getAppVersion();
-        // The first part that differs decides: major, then minor, then patch
-        const versionDiff =
-            appVersion.majorVersion - SUPPORT_VERSION.LEDGER_MAJOR_VERSION ||
-            appVersion.minorVersion - SUPPORT_VERSION.LEDGER_MINOR_VERSION ||
-            appVersion.patchVersion - SUPPORT_VERSION.LEDGER_PATCH_VERSION;
-        return versionDiff >= 0;
+        return cosignature
+            ? SymbolLedger.isCosignatureRequestSupported(appVersion)
+            : compareVersions(appVersion, SymbolLedger.MIN_VERSION) >= 0;
     }
 
     /**
@@ -61,7 +79,7 @@ export class SymbolLedger {
 
      * @return an object contain major, minor, patch version of the Symbol app on Ledger device
      */
-    private async getAppVersion() {
+    private async getAppVersion(): Promise<AppVersion> {
         // APDU fields configuration
         const apdu = {
             cla: 0xe0,
@@ -195,6 +213,10 @@ export class SymbolLedger {
         signerPublicKey: string,
         isOptinSymbolWallet: boolean,
     ) {
+        // Apps older than COSIGNATURE_REQUEST_VERSION would take the initiator signature as a hash to sign: send it nothing
+        if (!SymbolLedger.isCosignatureRequestSupported(await this.getAppVersion())) {
+            throw { errorCode: 'ledger_cosignature_not_supported_app' };
+        }
         // Cosignature request (P1 bit 0x02 on the first SIGN packet): the initiator signature (64 bytes),
         // the initiator public key (32 bytes), then the aggregate signing data, which starts with the network
         // generation hash. The device checks the aggregate, computes its hash and signs that hash.

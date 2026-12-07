@@ -35,6 +35,7 @@ import LanguageSelector from '@/components/LanguageSelector/LanguageSelector.vue
 import { SettingService } from '@/services/SettingService';
 import { SettingsModel } from '@/core/database/entities/SettingsModel';
 import { AccountService } from '@/services/AccountService';
+import { LedgerService } from '@/services/LedgerService';
 import { NetworkTypeHelper } from '@/core/utils/NetworkTypeHelper';
 import { officialIcons } from '@/views/resources/Images';
 import _ from 'lodash';
@@ -267,10 +268,29 @@ export default class LoginPageTs extends Vue {
             this.$store.dispatch('diagnostic/ADD_DEBUG', 'Profile login successful with currentProfileName: ' + currentProfileName);
             $eventBus.$emit('onLogin', currentProfileName);
             await this.$store.dispatch('network/REST_NETWORK_RENTAL_FEES');
+            if (knownAccounts.some((account) => [AccountType.LEDGER, AccountType.LEDGER_OPT_IN].includes(account.type))) {
+                // not awaited: the check must not delay the login
+                this.warnIfLedgerAppOutdated(profile.networkType);
+            }
             return this.$router.push({ name: 'dashboard' });
         } catch (e) {
             console.log('Unknown error trying to login', JSON.stringify(e));
             return this.$store.dispatch('notification/ADD_ERROR', `Unknown error trying to login: ${JSON.stringify(e)}`);
+        }
+    }
+
+    /**
+     * Warns when the Symbol app on the connected Ledger device is outdated; on a Ledger Nano S, which cannot run
+     * newer versions, suggests a new device. Skipped silently when no device is connected or the app is not open.
+     */
+    private async warnIfLedgerAppOutdated(networkType: NetworkType) {
+        try {
+            const { isOutdated, isNanoS } = await new LedgerService(networkType).getAppStatus();
+            if (isOutdated) {
+                this.$store.dispatch('notification/ADD_WARNING', isNanoS ? 'ledger_app_outdated_nano_s' : 'ledger_app_outdated');
+            }
+        } catch (error) {
+            this.$store.dispatch('diagnostic/ADD_DEBUG', 'Ledger app version not checked: ' + JSON.stringify(error));
         }
     }
 

@@ -25,12 +25,33 @@ export class LedgerService {
         return error.statusCode || error.id ? { errorCode: error.statusCode || error.id } : error;
     }
 
-    public async isAppSupported() {
+    /**
+     * @param cosignature true to check the version for a cosignature, which requires at least {@link SymbolLedger.COSIGNATURE_REQUEST_VERSION}
+     */
+    public async isAppSupported(cosignature: boolean = false) {
         try {
             this.transport = await this.openTransport();
             const symbolLedger = new SymbolLedger(this.transport, 'XYM');
-            const result = await symbolLedger.isAppSupported();
+            const result = await symbolLedger.isAppSupported(cosignature);
             return result;
+        } catch (error) {
+            throw this.formatError(error);
+        } finally {
+            await this.closeTransport();
+        }
+    }
+
+    /**
+     * Checks the Symbol app open on the connected Ledger device
+     * @return isOutdated: the app is older than {@link SymbolLedger.COSIGNATURE_REQUEST_VERSION}; isNanoS: the device is a Ledger Nano S
+     */
+    public async getAppStatus(): Promise<{ isOutdated: boolean; isNanoS: boolean }> {
+        try {
+            this.transport = await this.openTransport();
+            const symbolLedger = new SymbolLedger(this.transport, 'XYM');
+            const isOutdated = !(await symbolLedger.isAppSupported(true));
+            const isNanoS = this.transport.deviceModel?.id === 'nanoS';
+            return { isOutdated, isNanoS };
         } catch (error) {
             throw this.formatError(error);
         } finally {

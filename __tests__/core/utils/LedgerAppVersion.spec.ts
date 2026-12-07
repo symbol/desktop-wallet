@@ -14,7 +14,7 @@ describe('core/utils/Ledger', () => {
             return new SymbolLedger(transport, 'XYM');
         };
 
-        const runVersionTest = (version: [number, number, number], expectedSupported: boolean) => {
+        const runVersionTest = (version: [number, number, number], expectedSupported: boolean, expectedCosignatureSupported: boolean) => {
             test(`returns ${expectedSupported} for app version ${version.join('.')}`, async () => {
                 // Arrange:
                 const ledger = createLedger(...version);
@@ -25,17 +25,32 @@ describe('core/utils/Ledger', () => {
                 // Assert:
                 expect(isSupported).toBe(expectedSupported);
             });
+
+            test(`returns ${expectedCosignatureSupported} for a cosignature on app version ${version.join('.')}`, async () => {
+                // Arrange:
+                const ledger = createLedger(...version);
+
+                // Act:
+                const isSupported = await ledger.isAppSupported(true);
+
+                // Assert:
+                expect(isSupported).toBe(expectedCosignatureSupported);
+            });
         };
 
-        // older than 1.2.0
-        runVersionTest([0, 9, 9], false);
-        runVersionTest([1, 0, 0], false);
-        runVersionTest([1, 1, 11], false);
-        runVersionTest([1, 1, 12], false);
+        // older than 1.0.9
+        runVersionTest([0, 9, 9], false, false);
+        runVersionTest([1, 0, 0], false, false);
+        runVersionTest([1, 0, 8], false, false);
+        // from 1.0.9 (the last version for Nano S) to before 1.2.0: no cosignatures
+        runVersionTest([1, 0, 9], true, false);
+        runVersionTest([1, 0, 10], true, false);
+        runVersionTest([1, 1, 0], true, false);
+        runVersionTest([1, 1, 12], true, false);
         // 1.2.0 and newer
-        runVersionTest([1, 2, 0], true);
-        runVersionTest([1, 2, 1], true);
-        runVersionTest([1, 3, 0], true);
-        runVersionTest([2, 0, 0], true);
+        runVersionTest([1, 2, 0], true, true);
+        runVersionTest([1, 2, 1], true, true);
+        runVersionTest([1, 3, 0], true, true);
+        runVersionTest([2, 0, 0], true, true);
     });
 });

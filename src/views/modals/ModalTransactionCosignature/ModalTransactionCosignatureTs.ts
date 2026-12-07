@@ -371,6 +371,9 @@ export class ModalTransactionCosignatureTs extends Vue {
                 case 'ledger_not_supported_app':
                     this.$store.dispatch('notification/ADD_ERROR', 'ledger_not_supported_app');
                     return;
+                case 'ledger_cosignature_not_supported_app':
+                    this.$store.dispatch('notification/ADD_ERROR', 'ledger_cosignature_not_supported_app');
+                    return;
                 case 'ledger_connected_other_app':
                     this.$store.dispatch('notification/ADD_ERROR', 'ledger_connected_other_app');
                     return;
@@ -479,9 +482,9 @@ export class ModalTransactionCosignatureTs extends Vue {
         if (this.currentAccount.type === AccountType.LEDGER || this.currentAccount.type === AccountType.LEDGER_OPT_IN) {
             try {
                 const ledgerService = new LedgerService(this.currentProfile.networkType);
-                const isAppSupported = await ledgerService.isAppSupported();
+                const isAppSupported = await ledgerService.isAppSupported(true);
                 if (!isAppSupported) {
-                    throw { errorCode: 'ledger_not_supported_app' };
+                    throw { errorCode: 'ledger_cosignature_not_supported_app' };
                 }
                 const currentPath = this.currentAccount.path;
                 const isOptinLedgerWallet = this.currentAccount.type === AccountType.LEDGER_OPT_IN;
