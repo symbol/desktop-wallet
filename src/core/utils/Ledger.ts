@@ -214,6 +214,8 @@ export class SymbolLedger {
      */
     private async ledgerMessageHandler(path: string, rawTx: Buffer, chainCode: boolean, isOptinSymbolWallet: boolean) {
         const TX_INS_FIELD = 0x04;
+        const P1_MASK_ORDER = 0x01; // set on every packet but the first
+        const P1_MASK_MORE = 0x80; // set when more packets follow
         const MAX_CHUNK_SIZE = 255;
         const CONTINUE_SENDING = '0x9000';
 
@@ -225,11 +227,13 @@ export class SymbolLedger {
         while (offset !== rawTx.length) {
             const maxChunkSize = offset === 0 ? MAX_CHUNK_SIZE - 1 - bipPath.length * 4 : MAX_CHUNK_SIZE;
             const chunkSize = offset + maxChunkSize > rawTx.length ? rawTx.length - offset : maxChunkSize;
+            // A full chunk can still be the last one: "more" depends on the data left, not on the chunk size
+            const isLastPacket = offset + chunkSize === rawTx.length;
             // APDU fields configuration
             const apdu = {
                 cla: CLA_FIELD,
                 ins: TX_INS_FIELD,
-                p1: offset === 0 ? (chunkSize < maxChunkSize ? 0x00 : 0x80) : chunkSize < maxChunkSize ? 0x01 : 0x81,
+                p1: (offset === 0 ? 0x00 : P1_MASK_ORDER) | (isLastPacket ? 0x00 : P1_MASK_MORE),
                 p2: curveMask | (chainCode ? 0x01 : 0x00),
                 data: offset === 0 ? Buffer.alloc(1 + bipPath.length * 4 + chunkSize) : Buffer.alloc(chunkSize),
             };
