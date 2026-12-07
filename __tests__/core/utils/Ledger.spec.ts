@@ -1,7 +1,16 @@
+import {
+    AggregateTransaction,
+    AggregateTransactionCosignature,
+    Deadline,
+    Mosaic,
+    MosaicId,
+    NetworkType,
+    PlainMessage,
+    TransferTransaction,
+    UInt64,
+} from 'symbol-sdk';
+import { account1, account2 } from '@MOCKS/Accounts';
 import { SymbolLedger } from '@/core/utils/Ledger';
-
-// ledgerMessageHandler does not use symbol-sdk
-jest.mock('symbol-sdk', () => ({}));
 
 describe('core/utils/Ledger', () => {
     describe('ledgerMessageHandler()', () => {
@@ -54,5 +63,62 @@ describe('core/utils/Ledger', () => {
         runP1Test('the data fills two packets exactly', firstChunkSize + 255, [0x80, 0x01]);
         runP1Test('one byte goes to a third packet', firstChunkSize + 255 + 1, [0x80, 0x81, 0x01]);
         runP1Test('the data fills three packets exactly', firstChunkSize + 2 * 255, [0x80, 0x81, 0x01]);
+    });
+
+    describe('getAggregateData()', () => {
+        const createAggregate = (cosignatureCount: number): AggregateTransaction => {
+            const innerTransactions = [1, 2].map((amount) =>
+                TransferTransaction.create(
+                    Deadline.createFromDTO('1'),
+                    account2.address,
+                    [new Mosaic(new MosaicId('6BED913FA20223F8'), UInt64.fromUint(amount))],
+                    PlainMessage.create('hello'),
+                    NetworkType.TEST_NET,
+                ).toAggregate(account1.publicAccount),
+            );
+            const cosignatures = Array.from(
+                { length: cosignatureCount },
+                () => new AggregateTransactionCosignature('C'.repeat(128), account2.publicAccount),
+            );
+            return AggregateTransaction.createBonded(
+                Deadline.createFromDTO('1'),
+                innerTransactions,
+                NetworkType.TEST_NET,
+                cosignatures,
+                UInt64.fromUint(100),
+            );
+        };
+
+        test('returns the data from the version byte to the end of the embedded transactions', () => {
+            // Arrange:
+            const rawPayload = createAggregate(0).serialize();
+
+            // Act:
+            const data = SymbolLedger.getAggregateData(rawPayload);
+
+            // Assert:
+            // without cosignatures, that is the whole payload after the signer public key
+            expect(data).toEqual(rawPayload.slice(216));
+        });
+
+        test('leaves out the cosignatures', () => {
+            // Arrange:
+            const rawPayload = createAggregate(2).serialize();
+
+            // Act:
+            const data = SymbolLedger.getAggregateData(rawPayload);
+
+            // Assert:
+            expect(data).toEqual(createAggregate(0).serialize().slice(216));
+        });
+
+        test('refuses a payload that ends before the payload size', () => {
+            // Arrange:
+            // 150 bytes, the payload size is at bytes 160 to 163
+            const rawPayload = createAggregate(0).serialize().slice(0, 300);
+
+            // Act + Assert:
+            expect(() => SymbolLedger.getAggregateData(rawPayload)).toThrow();
+        });
     });
 });

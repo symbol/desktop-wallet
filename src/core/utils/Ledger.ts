@@ -166,6 +166,19 @@ export class SymbolLedger {
     }
 
     /**
+     * The aggregate data from the version byte (offset 108) to the end of the embedded transactions,
+     * without the cosignatures that follow: the device does not read them, and each adds 104 bytes.
+     * The header ends at offset 168, after the payload size (uint32 at offset 160) and 4 reserved bytes.
+     *
+     * @param rawPayload a serialized aggregate transaction (hex)
+     * @return the aggregate data (hex)
+     */
+    public static getAggregateData(rawPayload: string): string {
+        const payloadSize = Buffer.from(rawPayload, 'hex').readUInt32LE(160);
+        return rawPayload.slice(108 * 2, (168 + payloadSize) * 2);
+    }
+
+    /**
      * sign a Symbol Cosignature transaction with a given BIP 44 path
      *
      * @param path a path in BIP 44 format
@@ -188,7 +201,7 @@ export class SymbolLedger {
         const rawPayload = cosignatureTransaction.serialize();
         const initiatorSignature = rawPayload.slice(16, 144);
         const initiatorPublicKey = rawPayload.slice(144, 208);
-        const signingBytes = initiatorSignature + initiatorPublicKey + networkGenerationHash + rawPayload.slice(216);
+        const signingBytes = initiatorSignature + initiatorPublicKey + networkGenerationHash + SymbolLedger.getAggregateData(rawPayload);
         const rawTx = Buffer.from(signingBytes, 'hex');
         const response = await this.ledgerMessageHandler(path, rawTx, false, isOptinSymbolWallet, true);
         // Response from Ledger
