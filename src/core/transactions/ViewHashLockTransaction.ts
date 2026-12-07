@@ -31,17 +31,22 @@ export class ViewHashLockTransaction extends TransactionView<HashLockTransaction
             mosaicHex: this.transaction.mosaic.id.toHex(),
             amount: this.transaction.mosaic.amount.compact(),
         };
-        return [
+        const items: TransactionDetailItem[] = [
             {
                 key: `locked_mosaic`,
                 value: attachedMosaic,
                 isMosaic: true,
             },
             { key: 'duration', value: this.transaction.duration.compact() },
-            {
-                key: 'inner_transaction_hash',
-                value: this.transaction.hash,
-            },
         ];
+        // Before the transactions are signed (the confirmation preview), the hash lock locks the hash of an aggregate signed
+        // by a temporary account: the aggregate that is announced gets another hash, so the hash is shown only once announced
+        if (this.info) {
+            items.push({
+                key: 'aggregate_transaction_hash',
+                value: this.transaction.hash,
+            });
+        }
+        return items;
     }
 }
