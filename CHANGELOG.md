@@ -3,6 +3,19 @@ All notable changes to this project will be documented in this file.
 
 The changelog format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.3.0][v1.3.0] - 08-Dec-2026
+### Milestone: Ledger fixes and support for the new Symbol Ledger app cosignature request
+
+#### Changed
+- Cosignatures with Ledger use the new cosignature request of the Symbol Ledger app: the device checks the aggregate and computes its hash itself [#2048](https://github.com/symbol/desktop-wallet/pull/2048)
+- Ledger requires Symbol Ledger app 1.2.0 or newer (previously any version from 1.0.0 was accepted); with an older app, signing, cosigning, showing the address and adding an account ask the user to update the app. Ledger Nano S, which cannot run version 1.2.0, is no longer supported [#2048](https://github.com/symbol/desktop-wallet/pull/2048)
+- Renamed the hash lock "Inner Transaction Hash" to "Aggregate Transaction Hash" and show it only for transactions read from the network [#2049](https://github.com/symbol/desktop-wallet/pull/2049)
+
+#### Fixed
+- Fixed Ledger signing failing when the transaction data ended exactly at a packet boundary [#2050](https://github.com/symbol/desktop-wallet/pull/2050)
+- Fixed Ledger cosignature requests of large aggregates being refused, since they included the existing cosignatures [#2048](https://github.com/symbol/desktop-wallet/pull/2048)
+- Fixed Ledger error messages for newer device firmware (app not open, device locked, signature rejected, transaction refused) and unknown errors showing as "[object Object]" [#2048](https://github.com/symbol/desktop-wallet/pull/2048)
+
 ## [1.2.0][v1.2.0] - 23-Sep-2025
 ### Milestone: [client-catapult@v1.0.3.9](https://github.com/symbol/symbol/releases/tag/client/catapult/v1.0.3.9)
 
@@ -887,6 +900,7 @@ NOTE: We have known issues which have been logged into github and will look for 
 - Missing harvesting setup (account link & persistent delegation requests)
 - Some missing UI fixes for Symbol rebrand
 
+[v1.3.0]: https://github.com/symbol/desktop-wallet/releases/tag/v1.3.0
 [v1.2.0]: https://github.com/symbol/desktop-wallet/releases/tag/v1.2.0
 [v1.1.0]: https://github.com/symbol/desktop-wallet/releases/tag/v1.1.0
 [v1.0.13]: https://github.com/symbol/desktop-wallet/releases/tag/v1.0.13
